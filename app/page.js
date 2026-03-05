@@ -307,7 +307,7 @@ export default function Home() {
               </div>
               <h2 className="text-3xl sm:text-4xl md:text-6xl lg:text-7xl font-black tracking-tighter mb-6 md:mb-8 max-w-4xl mx-auto leading-[1.1] md:leading-none uppercase break-words">SIAP MENGOPTIMALKAN DATA ANDA?</h2>
               <p className="text-base md:text-xl opacity-80 max-w-2xl mx-auto mb-10 md:mb-14 italic font-bold leading-relaxed px-4 md:px-0">
-                "Data adalah minyak baru, tapi tanpa alat yang tepat, Anda hanya memiliki tumpukan lumpur."
+                &quot;Data adalah minyak baru, tapi tanpa alat yang tepat, Anda hanya memiliki tumpukan lumpur.&quot;
               </p>
               <Link href="/login" className="w-full sm:w-auto inline-block">
                 <Button size="lg" variant="secondary" className="w-full sm:w-auto h-14 md:h-16 px-8 md:px-12 text-sm md:text-lg font-black tracking-widest uppercase bg-white text-indigo-600 hover:bg-slate-100 rounded-xl md:rounded-2xl cursor-pointer transition-all hover:scale-105 active:scale-95 shadow-xl whitespace-normal py-4 leading-tight">

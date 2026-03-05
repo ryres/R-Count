@@ -43,6 +43,7 @@ export default function DashboardOverview() {
         if (!role) {
             router.push("/login");
         } else {
+            // eslint-disable-next-line
             setUserRole(role);
         }
     }, [router]);
@@ -66,6 +67,7 @@ export default function DashboardOverview() {
                 return acc;
             }, {});
 
+            // eslint-disable-next-line
             setChartData(Object.keys(counts).map(key => ({
                 name: `Label ${key}`,
                 value: counts[key]

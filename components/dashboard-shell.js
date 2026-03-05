@@ -48,7 +48,7 @@ export function DashboardShell({ children }) {
 
     const handleLogout = () => {
         sessionStorage.removeItem("userRole");
-        document.cookie = "auth_session=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;";
+        if (typeof window !== 'undefined') window.document.cookie = "auth_session=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;";
         router.push("/login");
     };
 

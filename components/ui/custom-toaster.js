@@ -30,9 +30,9 @@ export function Toaster() {
         };
     }, []);
 
-    const removeToast = (id) => {
+    function removeToast(id) {
         setToasts((prev) => prev.filter((t) => t.id !== id));
-    };
+    }
 
     if (toasts.length === 0) return null;
 
