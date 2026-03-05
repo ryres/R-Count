@@ -28,7 +28,9 @@ import {
     Bar,
     XAxis,
     YAxis,
-    CartesianGrid
+    CartesianGrid,
+    AreaChart,
+    Area
 } from "recharts";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -195,6 +197,118 @@ export default function DashboardOverview() {
                             </CardContent>
                         </Card>
                     </div>
+
+                    {/* Stream / Area Chart: Aktivitas Penggunaan Algoritma */}
+                    <Card className="col-span-1 lg:col-span-3 border-none shadow-sm overflow-hidden group relative">
+                        {/* Aksen background blur agar menyatu dengan nuansa halaman */}
+                        <div className="absolute inset-0 bg-gradient-to-tr from-indigo-50/50 to-emerald-50/50 dark:from-indigo-950/20 dark:to-emerald-950/20 pointer-events-none -z-10" />
+                        
+                        <CardHeader className="pl-8 pt-8">
+                            <div className="flex items-center justify-between">
+                                <div>
+                                    <CardTitle className="text-xl font-extrabold tracking-tight">Tren Penggunaan Cerdas</CardTitle>
+                                    <CardDescription className="text-sm italic mt-1">
+                                        Intensitas klasifikasi K-Nearest Neighbors dan Fuzzy Logic selama seminggu terakhir.
+                                    </CardDescription>
+                                </div>
+                                <div className="hidden sm:flex items-center gap-4 text-xs font-bold uppercase tracking-widest bg-white dark:bg-slate-900 px-4 py-2 rounded-xl shadow-sm border">
+                                    <div className="flex items-center gap-2">
+                                        <div className="w-3 h-3 rounded-full bg-indigo-500" /> KNN
+                                    </div>
+                                    <div className="flex items-center gap-2">
+                                        <div className="w-3 h-3 rounded-full bg-emerald-500" /> Fuzzy
+                                    </div>
+                                </div>
+                            </div>
+                        </CardHeader>
+                        
+                        <CardContent className="px-2 sm:px-6">
+                            <div className="h-[350px] w-full mt-4">
+                                <ResponsiveContainer width="100%" height="100%">
+                                    <AreaChart
+                                        data={[
+                                            { day: 'Sen', knn: 40, fuzzy: 24 },
+                                            { day: 'Sel', knn: 30, fuzzy: 13 },
+                                            { day: 'Rab', knn: 76, fuzzy: 43 },
+                                            { day: 'Kam', knn: 55, fuzzy: 28 },
+                                            { day: 'Jum', knn: 89, fuzzy: 55 },
+                                            { day: 'Sab', knn: 42, fuzzy: 30 },
+                                            { day: 'Min', knn: 98, fuzzy: 71 },
+                                        ]}
+                                        margin={{ top: 10, right: 10, left: -20, bottom: 0 }}
+                                    >
+                                        <defs>
+                                            <linearGradient id="colorKnn" x1="0" y1="0" x2="0" y2="1">
+                                                <stop offset="5%" stopColor="#6366f1" stopOpacity={0.4}/>
+                                                <stop offset="95%" stopColor="#6366f1" stopOpacity={0}/>
+                                            </linearGradient>
+                                            <linearGradient id="colorFuzzy" x1="0" y1="0" x2="0" y2="1">
+                                                <stop offset="5%" stopColor="#10b981" stopOpacity={0.4}/>
+                                                <stop offset="95%" stopColor="#10b981" stopOpacity={0}/>
+                                            </linearGradient>
+                                        </defs>
+
+                                        <CartesianGrid strokeDasharray="3 3" vertical={false} strokeOpacity={0.1} />
+                                        <XAxis 
+                                            dataKey="day" 
+                                            axisLine={false} 
+                                            tickLine={false} 
+                                            tick={{ fontSize: 12, fontWeight: 600, fill: '#888888' }} 
+                                            dy={10} 
+                                        />
+                                        <YAxis 
+                                            axisLine={false} 
+                                            tickLine={false} 
+                                            tick={{ fontSize: 12, fontWeight: 600, fill: '#888888' }} 
+                                            dx={-10}
+                                        />
+                                        
+                                        {/* Tooltip super mulus dengan desain shadow/glass */}
+                                        <Tooltip 
+                                            contentStyle={{ 
+                                                backgroundColor: 'rgba(30, 41, 59, 0.95)', 
+                                                border: '1px solid rgba(255,255,255,0.1)', 
+                                                borderRadius: '12px', 
+                                                color: '#fff',
+                                                boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.2), 0 10px 10px -5px rgba(0, 0, 0, 0.04)',
+                                                backdropFilter: 'blur(8px)'
+                                            }}
+                                            itemStyle={{ 
+                                                color: '#fff',
+                                                fontWeight: 'bold',
+                                                textTransform: 'uppercase',
+                                                fontSize: '12px'
+                                            }}
+                                            cursor={{ 
+                                                stroke: 'rgba(99, 102, 241, 0.3)', 
+                                                strokeWidth: 2, 
+                                                strokeDasharray: '4 4' 
+                                            }}
+                                        />
+                                        
+                                        <Area 
+                                            type="monotone" 
+                                            dataKey="fuzzy" 
+                                            stroke="#10b981" 
+                                            strokeWidth={3}
+                                            fillOpacity={1} 
+                                            fill="url(#colorFuzzy)" 
+                                            activeDot={{ r: 6, strokeWidth: 0, fill: '#10b981' }}
+                                        />
+                                        <Area 
+                                            type="monotone" 
+                                            dataKey="knn" 
+                                            stroke="#6366f1" 
+                                            strokeWidth={3}
+                                            fillOpacity={1} 
+                                            fill="url(#colorKnn)" 
+                                            activeDot={{ r: 6, strokeWidth: 0, fill: '#6366f1' }}
+                                        />
+                                    </AreaChart>
+                                </ResponsiveContainer>
+                            </div>
+                        </CardContent>
+                    </Card>
                 </>
             )}
         </div>
