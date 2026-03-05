@@ -3,6 +3,8 @@
 import { usePenelitiAhli } from "@/hooks/use-peneliti-ahli";
 import { useState } from "react";
 import { toast } from "@/components/ui/custom-toaster";
+import { ExportButton } from "@/components/export-button";
+import { cn } from "@/lib/utils";
 import {
     Card,
     CardContent,
@@ -26,17 +28,10 @@ import {
     Search,
     Trash2,
     UserPlus,
-    MoreVertical,
-    Mail,
     Shield,
+    Mail,
     Filter
 } from "lucide-react";
-import {
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuItem,
-    DropdownMenuTrigger
-} from "@/components/ui/dropdown-menu";
 import {
     Select,
     SelectContent,
@@ -45,231 +40,177 @@ import {
     SelectValue,
 } from "@/components/ui/select";
 
+// --- SUB-COMPONENTS (UI) ---
+
+const UserForm = ({ user, setUser, onSubmit, isEditing, onCancel }) => (
+    <Card className="border-2 border-indigo-500/10">
+        <CardHeader>
+            <CardTitle className="text-sm font-bold uppercase tracking-widest flex items-center gap-2">
+                {isEditing ? <Shield className="h-4 w-4 text-amber-500" /> : <Plus className="h-4 w-4 text-indigo-600" />}
+                {isEditing ? 'Edit Profil Peneliti' : 'Tambah Peneliti Baru'}
+            </CardTitle>
+        </CardHeader>
+        <CardContent>
+            <form onSubmit={onSubmit} className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                <Input 
+                    placeholder="Nama Lengkap" 
+                    value={user.name} 
+                    onChange={e => setUser({ ...user, name: e.target.value })} 
+                    className="font-medium"
+                />
+                <Input 
+                    type="email" 
+                    placeholder="Alamat Email" 
+                    value={user.email} 
+                    onChange={e => setUser({ ...user, email: e.target.value })} 
+                />
+                <Select value={user.role} onValueChange={v => setUser({ ...user, role: v })}>
+                    <SelectTrigger><SelectValue placeholder="Role" /></SelectTrigger>
+                    <SelectContent>
+                        <SelectItem value="user">Peneliti</SelectItem>
+                        <SelectItem value="admin">Administrator</SelectItem>
+                    </SelectContent>
+                </Select>
+                <div className="flex gap-2">
+                    <Button type="submit" className="flex-1 bg-indigo-600 hover:bg-indigo-700 font-bold">
+                        {isEditing ? 'Update' : 'Simpan'}
+                    </Button>
+                    {isEditing && <Button type="button" variant="outline" onClick={onCancel}>Batal</Button>}
+                </div>
+            </form>
+        </CardContent>
+    </Card>
+);
+
+const UserTable = ({ users, onEdit, onDelete }) => (
+    <Card>
+        <CardHeader className="border-b bg-muted/20">
+            <div className="flex items-center justify-between">
+                <div className="space-y-1">
+                    <CardTitle className="text-sm font-bold uppercase tracking-widest flex items-center gap-2">
+                        <Filter className="h-4 w-4 text-indigo-600" /> Daftar Peneliti Terdaftar
+                    </CardTitle>
+                    <CardDescription className="text-[10px] italic">Total {users.length} personil aktif dalam sistem.</CardDescription>
+                </div>
+            </div>
+        </CardHeader>
+        <CardContent className="p-0">
+            <Table>
+                <TableHeader className="bg-muted/10">
+                    <TableRow>
+                        <TableHead className="font-bold text-xs">PENELITI</TableHead>
+                        <TableHead className="font-bold text-xs">KONTAK</TableHead>
+                        <TableHead className="font-bold text-xs text-center">OTORITAS</TableHead>
+                        <TableHead className="font-bold text-xs text-right">AKSI</TableHead>
+                    </TableRow>
+                </TableHeader>
+                <TableBody>
+                    {users.map((u) => (
+                        <TableRow key={u.id} className="hover:bg-muted/30 transition-colors">
+                            <TableCell>
+                                <div className="flex items-center gap-3">
+                                    <div className="h-8 w-8 rounded-full bg-indigo-100 dark:bg-indigo-950 flex items-center justify-center text-xs font-bold text-indigo-600">
+                                        {u.name.charAt(0)}
+                                    </div>
+                                    <span className="font-bold text-sm tracking-tight">{u.name}</span>
+                                </div>
+                            </TableCell>
+                            <TableCell>
+                                <div className="flex items-center gap-1.5 text-xs opacity-70 italic">
+                                    <Mail className="h-3 w-3" /> {u.email}
+                                </div>
+                            </TableCell>
+                            <TableCell className="text-center">
+                                <Badge className={cn("font-bold text-[10px]", u.role === 'admin' ? "bg-indigo-600" : "bg-slate-500")}>
+                                    {u.role.toUpperCase()}
+                                </Badge>
+                            </TableCell>
+                            <TableCell className="text-right">
+                                <div className="flex justify-end gap-1">
+                                    <Button variant="ghost" size="sm" className="h-8 text-xs font-bold text-indigo-600" onClick={() => onEdit(u)}>Edit</Button>
+                                    <Button variant="ghost" size="sm" className="h-8 text-xs font-bold text-red-500" onClick={() => onDelete(u.id, u.name)}>Hapus</Button>
+                                </div>
+                            </TableCell>
+                        </TableRow>
+                    ))}
+                </TableBody>
+            </Table>
+        </CardContent>
+    </Card>
+);
+
+// --- MAIN COMPONENT ---
+
 export default function PenggunaPage() {
     const { users, addUser, updateUser, deleteUser, isMounted } = usePenelitiAhli();
     const [searchTerm, setSearchTerm] = useState("");
     const [newUser, setNewUser] = useState({ name: "", email: "", role: "user" });
     const [editingUser, setEditingUser] = useState(null);
 
-    const filteredUsers = users.filter(u =>
-        u.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        (u.email && u.email.toLowerCase().includes(searchTerm.toLowerCase()))
+    // Filter Logic
+    const filteredUsers = users.filter(u => 
+        u.name.toLowerCase().includes(searchTerm.toLowerCase()) || 
+        u.email?.toLowerCase().includes(searchTerm.toLowerCase())
     );
 
-    const handleAddUser = (e) => {
+    // Handlers
+    const handleAdd = (e) => {
         e.preventDefault();
         if (!newUser.name || !newUser.email) return;
-
         addUser(newUser);
         setNewUser({ name: "", email: "", role: "user" });
-        toast(`Pengguna ${newUser.name} berhasil ditambahkan!`, "success");
+        toast(`${newUser.name} berhasil ditambahkan!`, "success");
     };
 
     const handleUpdate = (e) => {
         e.preventDefault();
         if (!editingUser) return;
-
         updateUser(editingUser.id, editingUser);
-        toast(`Data ${editingUser.name} berhasil diperbarui!`, "success");
+        toast(`Data ${editingUser.name} diperbarui!`, "success");
         setEditingUser(null);
     };
 
-    const startEdit = (user) => {
-        setEditingUser({ ...user });
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-    };
-
-    const handleDelete = (id, name) => {
-        deleteUser(id);
-        toast(`Pengguna ${name} telah dihapus.`, "info");
-    };
-
-    if (!isMounted) return null;
+    if (!isMounted) return (
+        <div className="space-y-8 animate-pulse">
+            <div className="h-10 w-64 bg-slate-100 rounded-lg" />
+            <div className="h-32 bg-slate-100 rounded-2xl" />
+            <div className="h-64 bg-slate-100 rounded-2xl" />
+        </div>
+    );
 
     return (
         <div className="space-y-8">
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <div className="flex flex-col gap-2">
+            <header className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div className="space-y-1">
                     <h2 className="text-3xl font-extrabold tracking-tight">Manajemen Pengguna</h2>
-                    <p className="text-muted-foreground italic">Kelola daftar personil peneliti dan hak akses sistem.</p>
+                    <p className="text-muted-foreground italic text-sm">Kelola hak akses dan profil peneliti sistem R-Count.</p>
                 </div>
-                <Button className="bg-indigo-600 hover:bg-indigo-700 h-11 font-bold">
-                    <UserPlus className="mr-2 h-4 w-4" /> Export Data
-                </Button>
-            </div>
+                <div className="flex gap-3">
+                    <div className="relative w-64">
+                        <Search className="absolute left-3 top-2.5 h-4 w-4 opacity-50" />
+                        <Input placeholder="Cari peneliti..." className="pl-9 h-11" value={searchTerm} onChange={e => setSearchTerm(e.target.value)} />
+                    </div>
+                    <ExportButton 
+                        data={users} 
+                        filename="daftar-pengguna-peneliti"
+                        mapping={u => ({ Nama: u.name, Email: u.email, Role: u.role, Status: 'Aktif' })}
+                    />
+                </div>
+            </header>
 
-            <div className="grid grid-cols-1 lg:grid-cols-4 gap-8">
-                {/* Form Tambah */}
-                <Card className="lg:col-span-1 h-fit border-2 border-indigo-100 dark:border-indigo-900 shadow-xl">
-                    <CardHeader>
-                        <CardTitle className="text-sm font-bold uppercase tracking-widest text-indigo-600">
-                            {editingUser ? "Edit Pengguna" : "Tambah Pengguna"}
-                        </CardTitle>
-                        <CardDescription className="text-xs italic">
-                            {editingUser ? `Mengubah data ${editingUser.name}` : "Daftarkan peneliti baru ke sistem."}
-                        </CardDescription>
-                    </CardHeader>
-                    <CardContent>
-                        <form onSubmit={editingUser ? handleUpdate : handleAddUser} className="space-y-4">
-                            <div className="space-y-2">
-                                <label className="text-[10px] font-bold uppercase tracking-wider opacity-60 italic">Nama Lengkap</label>
-                                <Input
-                                    placeholder="Contoh: Budi Santoso"
-                                    value={editingUser ? editingUser.name : newUser.name}
-                                    onChange={e => editingUser ? setEditingUser({ ...editingUser, name: e.target.value }) : setNewUser({ ...newUser, name: e.target.value })}
-                                    className="h-10 border-indigo-50 dark:border-indigo-900 border-2"
-                                    required
-                                />
-                            </div>
-                            <div className="space-y-2">
-                                <label className="text-[10px] font-bold uppercase tracking-wider opacity-60 italic">Alamat Email</label>
-                                <div className="relative group">
-                                    <Mail className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
-                                    <Input
-                                        placeholder="nama@email.com"
-                                        value={editingUser ? editingUser.email : newUser.email}
-                                        onChange={e => editingUser ? setEditingUser({ ...editingUser, email: e.target.value }) : setNewUser({ ...newUser, email: e.target.value })}
-                                        className="pl-10 h-10 border-indigo-50 dark:border-indigo-900 border-2"
-                                    />
-                                </div>
-                            </div>
-                            <div className="space-y-2">
-                                <label className="text-[10px] font-bold uppercase tracking-wider opacity-60 italic">Role / Hak Akses</label>
-                                <Select
-                                    value={editingUser ? editingUser.role : newUser.role}
-                                    onValueChange={val => editingUser ? setEditingUser({ ...editingUser, role: val }) : setNewUser({ ...newUser, role: val })}
-                                >
-                                    <SelectTrigger className="h-10 border-indigo-50 dark:border-indigo-900 border-2">
-                                        <SelectValue placeholder="Pilih Role" />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        <SelectItem value="user">User (Peneliti)</SelectItem>
-                                        <SelectItem value="administrator">Administrator (Admin)</SelectItem>
-                                    </SelectContent>
-                                </Select>
-                            </div>
+            <UserForm 
+                user={editingUser || newUser} 
+                setUser={editingUser ? setEditingUser : setNewUser} 
+                onSubmit={editingUser ? handleUpdate : handleAdd} 
+                isEditing={!!editingUser}
+                onCancel={() => setEditingUser(null)}
+            />
 
-                            <div className="flex flex-col gap-2">
-                                <Button type="submit" className="w-full bg-indigo-600 hover:bg-indigo-700 font-bold shadow-lg shadow-indigo-600/20">
-                                    {editingUser ? "Simpan Perubahan" : "Tambah User"}
-                                </Button>
-                                {editingUser && (
-                                    <Button
-                                        type="button"
-                                        variant="outline"
-                                        className="w-full font-bold border-2"
-                                        onClick={() => setEditingUser(null)}
-                                    >
-                                        Batal Edit
-                                    </Button>
-                                )}
-                            </div>
-                        </form>
-                    </CardContent>
-                </Card>
-
-                {/* Tabel List */}
-                <Card className="lg:col-span-3">
-                    <CardHeader className="flex flex-col md:flex-row md:items-center justify-between space-y-0 gap-4">
-                        <div>
-                            <CardTitle className="text-sm font-bold uppercase tracking-widest">Daftar Aktif</CardTitle>
-                            <CardDescription className="text-xs italic">Total {users.length} personil terdaftar.</CardDescription>
-                        </div>
-                        <div className="flex gap-2">
-                            <div className="relative group">
-                                <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground group-focus-within:text-indigo-600 transition-colors" />
-                                <Input
-                                    placeholder="Cari nama..."
-                                    className="pl-10 h-9 w-[200px] lg:w-[300px]"
-                                    value={searchTerm}
-                                    onChange={e => setSearchTerm(e.target.value)}
-                                />
-                            </div>
-                            <Button variant="outline" size="icon" className="h-9 w-9">
-                                <Filter className="h-4 w-4" />
-                            </Button>
-                        </div>
-                    </CardHeader>
-                    <CardContent>
-                        <div className="border rounded-xl overflow-hidden shadow-sm">
-                            <Table>
-                                <TableHeader className="bg-muted/50">
-                                    <TableRow>
-                                        <TableHead className="font-bold text-xs uppercase tracking-widest">Pengguna</TableHead>
-                                        <TableHead className="font-bold text-xs uppercase tracking-widest">Role</TableHead>
-                                        <TableHead className="font-bold text-xs uppercase tracking-widest">Status</TableHead>
-                                        <TableHead className="text-right font-bold text-xs uppercase tracking-widest">Aksi</TableHead>
-                                    </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                    {filteredUsers.map((u) => (
-                                        <TableRow key={u.id} className="hover:bg-muted/30 transition-colors">
-                                            <TableCell>
-                                                <div className="flex items-center gap-3">
-                                                    <div className="h-9 w-9 rounded-full bg-indigo-50 dark:bg-indigo-950 flex items-center justify-center font-bold text-indigo-600">
-                                                        {u.name.charAt(0)}
-                                                    </div>
-                                                    <div>
-                                                        <p className="font-bold text-sm tracking-tight">{u.name}</p>
-                                                        <p className="text-[10px] text-muted-foreground">{u.email || "Tidak ada email"}</p>
-                                                    </div>
-                                                </div>
-                                            </TableCell>
-                                            <TableCell>
-                                                {u.role === "administrator" ? (
-                                                    <Badge className="bg-amber-500/10 text-amber-600 hover:bg-amber-500/20 border-amber-500/20 gap-1 font-bold">
-                                                        <Shield className="h-3 w-3" /> Admin
-                                                    </Badge>
-                                                ) : (
-                                                    <Badge variant="secondary" className="gap-1 font-bold">
-                                                        Peneliti
-                                                    </Badge>
-                                                )}
-                                            </TableCell>
-                                            <TableCell>
-                                                <div className="flex items-center gap-2">
-                                                    <div className="h-2 w-2 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.5)]" />
-                                                    <span className="text-xs font-medium italic">Aktif</span>
-                                                </div>
-                                            </TableCell>
-                                            <TableCell className="text-right">
-                                                <DropdownMenu>
-                                                    <DropdownMenuTrigger asChild>
-                                                        <Button variant="ghost" size="icon" className="h-8 w-8">
-                                                            <MoreVertical className="h-4 w-4" />
-                                                        </Button>
-                                                    </DropdownMenuTrigger>
-                                                    <DropdownMenuContent align="end">
-                                                        <DropdownMenuItem
-                                                            className="text-xs font-bold"
-                                                            onClick={() => startEdit(u)}
-                                                        >
-                                                            Edit Detail
-                                                        </DropdownMenuItem>
-                                                        <DropdownMenuItem
-                                                            className="text-xs font-bold text-red-500 focus:text-red-500"
-                                                            onClick={() => handleDelete(u.id, u.name)}
-                                                        >
-                                                            Hapus Pengguna
-                                                        </DropdownMenuItem>
-                                                    </DropdownMenuContent>
-                                                </DropdownMenu>
-                                            </TableCell>
-                                        </TableRow>
-                                    ))}
-                                    {filteredUsers.length === 0 && (
-                                        <TableRow>
-                                            <TableCell colSpan={4} className="h-32 text-center text-muted-foreground italic text-sm">
-                                                Tidak ada pengguna ditemukan.
-                                            </TableCell>
-                                        </TableRow>
-                                    )}
-                                </TableBody>
-                            </Table>
-                        </div>
-                    </CardContent>
-                </Card>
-            </div>
+            <UserTable 
+                users={filteredUsers} 
+                onEdit={setEditingUser} 
+                onDelete={(id, name) => { deleteUser(id); toast(`${name} dihapus.`, "info"); }} 
+            />
         </div>
     );
 }

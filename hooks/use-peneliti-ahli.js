@@ -125,34 +125,8 @@ export function usePenelitiAhli() {
         }));
     };
 
-    // --- API Handlers (Network Storage) ---
-    const fetchPythonApi = async (endpoint, payload) => {
-        setIsLoading(true);
-        setError(null);
-        try {
-            const response = await fetch(`${API_URL}${endpoint}`, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                },
-                body: JSON.stringify(payload),
-            });
-
-            if (!response.ok) {
-                throw new Error(`HTTP error! status: ${response.status}`);
-            }
-
-            const result = await response.json();
-            setIsLoading(false);
-            return result;
-        } catch (e) {
-            setIsLoading(false);
-            const msg = "Gagal terhubung ke Python Backend (Port 5000)";
-            setError(msg);
-            console.error(`Gagal hit Python API (${endpoint}):`, e);
-            throw new Error(msg);
-        }
-    };
+    // --- API Handlers (Dihapus karena aplikasi dijadikan offline / GitHub Pages) ---
+    // Logika perhitungan ML dipindah langsung ke client-side JavaScript untuk keperluan statis.
 
     // --- Public Methods (Sesuai Skill Peneliti-Ahli) ---
 
@@ -184,7 +158,7 @@ export function usePenelitiAhli() {
     const getData = (id) => dataState.data.find(d => d.id === id);
     const getAllData = () => dataState.data;
 
-    // Calculation Logic (KNN & Fuzzy)
+    // Calculation Logic (KNN & Fuzzy) secara murni di Client (JavaScript)
     const calculateKNN = async (testFeatures) => {
         if (dataState.data.length === 0) {
             setError("Dataset training kosong.");
@@ -195,26 +169,48 @@ export function usePenelitiAhli() {
         setError(null);
 
         try {
-            const payload = {
-                train_data: dataState.data.map(d => d.features),
-                train_labels: dataState.data.map(d => d.label),
-                test_data: [testFeatures],
-                k: 3,
-                metric: 'euclidean'
-            };
+            // Simulasi async (agar UI tidak freeze & experience sama seperti saat pakai backend)
+            await new Promise(r => setTimeout(r, 800));
 
-            const result = await fetchPythonApi('/api/knn/calculate', payload);
+            const k = 3; // Tetangga terdekat default
+            const distances = dataState.data.map(d => {
+                // Menghitung Euclidean Distance
+                let sumSq = 0;
+                for (let i = 0; i < testFeatures.length; i++) {
+                    const diff = (d.features[i] || 0) - testFeatures[i];
+                    sumSq += diff * diff;
+                }
+                return { label: d.label, distance: Math.sqrt(sumSq) };
+            });
 
-            // Perbaikan mapping: result.data adalah output dari calculate_knn
-            // yang berisi { predictions: [{ prediction, confidence, ... }] }
-            const firstResult = result.data.predictions[0];
+            // Urutkan jarak (Terdekat -> Terjauh)
+            distances.sort((a, b) => a.distance - b.distance);
+            const nearestNeighbors = distances.slice(0, k);
+
+            // Voting (Mayoritas)
+            const votes = {};
+            nearestNeighbors.forEach(neighbor => {
+                votes[neighbor.label] = (votes[neighbor.label] || 0) + 1;
+            });
+
+            // Temukan label dengan vote terbanyak
+            let finalLabel = '';
+            let maxVote = 0;
+            for (const [label, count] of Object.entries(votes)) {
+                if (count > maxVote) {
+                    maxVote = count;
+                    finalLabel = label;
+                }
+            }
+
+            const confidence = maxVote / k;
 
             const prediction = {
                 id: generateId(),
                 type: 'KNN',
                 timestamp: new Date().toISOString(),
-                prediction: firstResult.prediction,
-                confidence: firstResult.confidence || 0,
+                prediction: finalLabel,
+                confidence: confidence,
                 input: testFeatures
             };
 
@@ -236,17 +232,45 @@ export function usePenelitiAhli() {
         setError(null);
 
         try {
-            // Perbaikan key: backend ekspektasi 'input_values'
-            const result = await fetchPythonApi('/api/fuzzy/calculate', {
-                input_values: inputValues,
-                weights: dataState.kriteria.map(k => k.weight)
-            });
+            await new Promise(r => setTimeout(r, 800));
+
+            // Fuzzy Scoring JS (Simplified Inference, Weighted Average)
+            const weights = dataState.kriteria.map(k => k.weight || 0);
+            const totalWeight = weights.reduce((sum, w) => sum + w, 0);
+            
+            // Normalize weights
+            const normalizedWeights = totalWeight === 0 
+                ? weights.map(() => 1 / (weights.length || 1)) 
+                : weights.map(w => w / totalWeight);
+
+            // Calculate weighted result 
+            let weightedResult = 0;
+            for (let i = 0; i < inputValues.length; i++) {
+                weightedResult += (inputValues[i] * (normalizedWeights[i] || 0));
+            }
+
+            // Membership Functions mapping
+            const memberships = {
+                'Rendah': Math.max(0, Math.min(1, (50 - weightedResult) / 50)),
+                'Sedang': Math.max(0, Math.min(1, 1 - Math.abs(weightedResult - 50) / 25)),
+                'Tinggi': Math.max(0, Math.min(1, (weightedResult - 50) / 50))
+            };
+
+            // Defuzzification (Max Membership)
+            let category = 'Rendah';
+            let maxMembership = memberships['Rendah'];
+            for (const [cat, val] of Object.entries(memberships)) {
+                if (val > maxMembership) {
+                    maxMembership = val;
+                    category = cat;
+                }
+            }
 
             const evaluation = {
                 id: generateId(),
                 type: 'FUZZY',
                 timestamp: new Date().toISOString(),
-                data: result.data || { value: 0, category: 'N/A' },
+                data: { value: weightedResult, category: category },
                 input: inputValues
             };
 

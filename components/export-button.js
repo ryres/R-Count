@@ -24,19 +24,40 @@ import {
 import { Button } from '@/components/ui/button'
 import * as XLSX from 'xlsx'
 import { jsPDF } from 'jspdf'
-import 'jspdf-autotable'
+import autoTable from 'jspdf-autotable'
 import { toJpeg, toPng } from 'html-to-image'
 
-export function ExportButton({ data, filename = "data-penelitian", targetId }) {
+/**
+ * Generic Export Button Component
+ * @param {Array} data - Raw data to export
+ * @param {String} filename - Name of the file (without extension)
+ * @param {String} targetId - ID of the element to capture for image export
+ * @param {Function} mapping - Optional function to map raw data to export format
+ * @param {Array} headers - Optional custom headers for PDF export
+ */
+export function ExportButton({ data, filename = "data-penelitian", targetId, mapping, headers }) {
 
     const generateData = () => {
-        return data.map((item, idx) => ({
-            ID: idx + 1,
-            Fitur_1: item.features[0],
-            Fitur_2: item.features[1],
-            Fitur_3: item.features[2],
-            Label: item.label
-        }))
+        if (!data || !Array.isArray(data)) return [];
+
+        // Priority 1: Custom mapping function
+        if (mapping) {
+            return data.map(mapping);
+        }
+
+        // Priority 2: Detect old research dataset format (compatibility)
+        if (data[0] && data[0].features && data[0].label) {
+            return data.map((item, idx) => ({
+                ID: idx + 1,
+                Fitur_1: item.features[0],
+                Fitur_2: item.features[1],
+                Fitur_3: item.features[2],
+                Label: item.label
+            }));
+        }
+
+        // Priority 3: Use data as is
+        return data;
     }
 
     const downloadFile = (content, fileName, contentType) => {
@@ -66,37 +87,58 @@ export function ExportButton({ data, filename = "data-penelitian", targetId }) {
         },
         xml: () => {
             let xml = '<?xml version="1.0" encoding="UTF-8"?>\n<dataset>\n';
-            data.forEach((item, i) => {
+            const formattedData = generateData();
+            formattedData.forEach((item, i) => {
                 xml += `  <item id="${i + 1}">\n`;
-                xml += `    <features>${item.features.join(',')}</features>\n`;
-                xml += `    <label>${item.label}</label>\n`;
+                Object.entries(item).forEach(([key, value]) => {
+                    xml += `    <${key}>${value}</${key}>\n`;
+                });
                 xml += `  </item>\n`;
             });
             xml += '</dataset>';
             downloadFile(xml, `${filename}.xml`, "application/xml");
         },
         sql: () => {
-            let sql = "CREATE TABLE IF NOT EXISTS penelitian (id INT, f1 FLOAT, f2 FLOAT, f3 FLOAT, label VARCHAR(50));\n";
-            data.forEach((item, i) => {
-                sql += `INSERT INTO penelitian VALUES (${i + 1}, ${item.features[0]}, ${item.features[1]}, ${item.features[2]}, '${item.label}');\n`;
+            const formattedData = generateData();
+            if (formattedData.length === 0) return;
+            
+            const tableName = filename.replace(/[^a-zA-Z0-9]/g, '_');
+            const keys = Object.keys(formattedData[0]);
+            let sql = `CREATE TABLE IF NOT EXISTS ${tableName} (${keys.map(k => `${k} TEXT`).join(', ')});\n`;
+            
+            formattedData.forEach((item) => {
+                const values = Object.values(item).map(v => typeof v === 'string' ? `'${v.replace(/'/g, "''")}'` : v);
+                sql += `INSERT INTO ${tableName} VALUES (${values.join(', ')});\n`;
             });
             downloadFile(sql, `${filename}.sql`, "text/plain");
         },
         pdf: () => {
             const doc = new jsPDF()
-            doc.text("Data Penelitian R-Count", 14, 15)
-            const tableData = generateData().map(row => Object.values(row))
-            doc.autoTable({
-                head: [['ID', 'Fitur 1', 'Fitur 2', 'Fitur 3', 'Label']],
+            const formattedData = generateData();
+            if (formattedData.length === 0) return;
+
+            doc.text(filename.replace(/-/g, ' ').toUpperCase(), 14, 15)
+            
+            const pdfHeaders = headers || Object.keys(formattedData[0]);
+            const tableData = formattedData.map(row => Object.values(row))
+            
+            autoTable(doc, {
+                head: [pdfHeaders],
                 body: tableData,
                 startY: 20,
+                styles: { fontSize: 8 },
+                headStyles: { fillColor: [79, 70, 229] } // Indigo-600
             })
             doc.save(`${filename}.pdf`)
         },
         txt: () => {
-            let txt = "ID\tF1\tF2\tF3\tLabel\n";
-            generateData().forEach(row => {
-                txt += `${row.ID}\t${row.Fitur_1}\t${row.Fitur_2}\t${row.Fitur_3}\t${row.Label}\n`;
+            const formattedData = generateData();
+            if (formattedData.length === 0) return;
+
+            const keys = Object.keys(formattedData[0]);
+            let txt = keys.join("\t") + "\n";
+            formattedData.forEach(row => {
+                txt += Object.values(row).join("\t") + "\n";
             });
             downloadFile(txt, `${filename}.txt`, "text/plain");
         },
@@ -108,25 +150,24 @@ export function ExportButton({ data, filename = "data-penelitian", targetId }) {
         tab: () => exportActions.tsv(),
         rtf: () => {
             let rtf = "{\\rtf1\\ansi\\deff0 {\\fonttbl {\\f0 Calibri;}}\n";
-            rtf += "{\\b Data Penelitian R-Count}\\par\\par\n";
-            generateData().forEach(row => {
-                rtf += `${row.ID}. F1:${row.Fitur_1}, F2:${row.Fitur_2}, F3:${row.Fitur_3} -> Label:${row.Label}\\par\n`;
+            rtf += `{\\b ${filename.replace(/-/g, ' ')}}\\par\\par\n`;
+            generateData().forEach((row, i) => {
+                rtf += `${i+1}. ` + Object.entries(row).map(([k,v]) => `${k}:${v}`).join(', ') + "\\par\n";
             });
             rtf += "}";
             downloadFile(rtf, `${filename}.rtf`, "application/rtf");
         },
         docx: () => {
-            // Simplified DOCX as plain text with line breaks (Word can open it)
-            let docx = "DATA PENELITIAN R-COUNT\n\n";
-            generateData().forEach(row => {
-                docx += `${row.ID}. Fitur: [${row.Fitur_1}, ${row.Fitur_2}, ${row.Fitur_3}] | Label: ${row.Label}\n`;
+            let docx = `${filename.replace(/-/g, ' ').toUpperCase()}\n\n`;
+            generateData().forEach((row, i) => {
+                docx += `${i+1}. ` + Object.entries(row).map(([k,v]) => `${k}: ${v}`).join(' | ') + "\n";
             });
             downloadFile(docx, `${filename}.docx`, "application/vnd.openxmlformats-officedocument.wordprocessingml.document");
         },
         odt: () => {
-            let odt = "DATA PENELITIAN R-COUNT\n\n";
-            generateData().forEach(row => {
-                odt += `${row.ID}. Fitur: [${row.Fitur_1}, ${row.Fitur_2}, ${row.Fitur_3}] | Label: ${row.Label}\n`;
+            let odt = `${filename.replace(/-/g, ' ').toUpperCase()}\n\n`;
+            generateData().forEach((row, i) => {
+                odt += `${i+1}. ` + Object.entries(row).map(([k,v]) => `${k}: ${v}`).join(' | ') + "\n";
             });
             downloadFile(odt, `${filename}.odt`, "application/vnd.oasis.opendocument.text");
         },
@@ -157,7 +198,7 @@ export function ExportButton({ data, filename = "data-penelitian", targetId }) {
     return (
         <DropdownMenu>
             <DropdownMenuTrigger asChild>
-                <Button variant="outline" size="sm" className="h-9 font-bold border-indigo-600/20 text-indigo-600 hover:bg-indigo-50">
+                <Button variant="outline" size="sm" className="h-11 px-6 font-bold border-indigo-600/20 text-indigo-600 hover:bg-indigo-50 transition-all active:scale-95 shadow-sm">
                     <Download className="mr-2 h-4 w-4" /> Export Data <ChevronDown className="ml-1 h-3 w-3 opacity-50" />
                 </Button>
             </DropdownMenuTrigger>
@@ -172,12 +213,16 @@ export function ExportButton({ data, filename = "data-penelitian", targetId }) {
                 <DropdownMenuItem onClick={exportActions.pdf} className="cursor-pointer">
                     <FileBox className="mr-2 h-4 w-4 text-red-500" /> PDF Document
                 </DropdownMenuItem>
-                <DropdownMenuItem onClick={exportActions.png} className="cursor-pointer">
-                    <Download className="mr-2 h-4 w-4 text-indigo-500" /> Image (PNG)
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={exportActions.jpg} className="cursor-pointer">
-                    <Download className="mr-2 h-4 w-4 text-sky-500" /> Image (JPG)
-                </DropdownMenuItem>
+                {targetId && (
+                    <>
+                        <DropdownMenuItem onClick={exportActions.png} className="cursor-pointer">
+                            <Download className="mr-2 h-4 w-4 text-indigo-500" /> Image (PNG)
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onClick={exportActions.jpg} className="cursor-pointer">
+                            <Download className="mr-2 h-4 w-4 text-sky-500" /> Image (JPG)
+                        </DropdownMenuItem>
+                    </>
+                )}
 
                 <DropdownMenuSeparator />
 

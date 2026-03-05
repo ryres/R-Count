@@ -16,7 +16,9 @@ export function ThemeToggle() {
     }, []);
 
     if (!mounted) {
-        return null;
+        return (
+            <div className="w-10 h-10 rounded-full border border-input bg-background opacity-50" />
+        );
     }
 
     return (
